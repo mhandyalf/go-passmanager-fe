@@ -44,6 +44,8 @@
                 type="text" 
                 placeholder="Enter your username" 
                 class="input-field"
+                minlength="3"
+                maxlength="50"
                 required 
               />
               <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
@@ -63,6 +65,7 @@
                 :type="showPassword ? 'text' : 'password'" 
                 placeholder="Enter your password" 
                 class="input-field pr-12"
+                minlength="8"
                 required 
               />
               <button 
@@ -79,6 +82,7 @@
                 </svg>
               </button>
             </div>
+            <p class="mt-1 text-xs text-gray-500">Use at least 8 characters.</p>
           </div>
 
           <!-- Submit Button -->
@@ -141,22 +145,45 @@ const error = ref("");
 const isLoading = ref(false);
 const showPassword = ref(false);
 
+const validationMessages = {
+  Email: {
+    required: "Email address is required.",
+    email: "Please enter a valid email address.",
+  },
+  Username: {
+    required: "Username is required.",
+    min: "Username must be at least 3 characters.",
+    max: "Username must be no more than 50 characters.",
+  },
+  Password: {
+    required: "Password is required.",
+    min: "Password must be at least 8 characters.",
+  },
+};
+
+const getBadRequestMessage = (serverMessage) => {
+  if (typeof serverMessage !== "string") {
+    return "Please check your information and try again.";
+  }
+
+  const field = serverMessage.match(/Key:\s*'([^']+)'/i)?.[1];
+  const rule = serverMessage.match(/failed on the '([^']+)' tag/i)?.[1]?.toLowerCase();
+
+  return validationMessages[field]?.[rule]
+    || (serverMessage.toLowerCase() === "invalid input"
+      ? "Please check your information and try again."
+      : "Some information is invalid. Please review the form and try again.");
+};
+
 const register = async () => {
   try {
     isLoading.value = true;
     error.value = "";
     message.value = "";
     
-    // Debug: Log data yang akan dikirim
-    console.log('📝 Register Data:', {
-      email: email.value,
-      username: username.value,
-      password: password.value ? '***' : 'empty'
-    });
-    
     const res = await api.post("/register", {
-      email: email.value,
-      username: username.value,
+      email: email.value.trim(),
+      username: username.value.trim(),
       password: password.value,
     });
     
@@ -181,7 +208,7 @@ const register = async () => {
       const errorMsg = err.response.data?.error || err.response.data?.message || "Registration failed";
       
       if (status === 400) {
-        error.value = `Bad Request: ${errorMsg}`;
+        error.value = getBadRequestMessage(errorMsg);
       } else if (status === 409) {
         error.value = "User already exists with this email or username";
       } else if (status >= 500) {
